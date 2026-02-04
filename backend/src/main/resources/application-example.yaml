@@ -1,0 +1,37 @@
+server:
+  port: 8080
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: YOUR_GOOGLE_CLIENT_ID_HERE
+            client-secret: YOUR_GOOGLE_CLIENT_SECRET_HERE
+            scope:
+              - https://www.googleapis.com/auth/youtube
+              - https://www.googleapis.com/auth/youtube.force-ssl
+              - https://www.googleapis.com/auth/userinfo.profile
+              - https://www.googleapis.com/auth/userinfo.email
+              - openid
+            redirect-uri: http://localhost:8080/login/oauth2/code/google
+        provider:
+          google:
+            authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+            token-uri: https://oauth2.googleapis.com/token
+            user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
+            user-name-attribute: sub
+
+groq:
+  api-url: https://api.groq.com/openai/v1/chat/completions
+  api-key: YOUR_GROQ_API_KEY_HERE
+  model: llama-3.3-70b-versatile
+
+youtube:
+  api-url: https://www.googleapis.com/youtube/v3
+
+logging:
+  level:
+    com.maksymtopor.musicai: INFO
+    org.springframework.security: DEBUG
