@@ -36,6 +36,12 @@ public class SecurityConfig {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .successHandler(oAuth2LoginSuccessHandler)  // ✅ USE CUSTOM HANDLER
+                )
+                .logout(logout -> logout
+                        .logoutSuccessUrl("http://localhost:5173")  // ⭐ ADD THIS
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies("JSESSIONID")
                 );
 
         return http.build();
