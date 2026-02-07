@@ -1,9 +1,13 @@
 # MusicAI
+> AI-powered music recommendations with automatic YouTube playlist creation.
 
-> **⚠️ Work in Progress - MVP**  
-> Portfolio project demonstrating full-stack development with AI integration and OAuth 2.0.
+> **⚠️ Work in Progress - MVP**
 
-AI-powered music recommendations with automatic YouTube playlist creation.
+Portfolio project demonstrating full-stack development with AI integration and OAuth 2.0.
+The goal of the project is not only to build a working MVP but also to analyze the current state of the AI assistance and find out if the value/tech debt ratio improved. Iteratively improve code quality so it can serve as a personal template.
+
+Note: the original idea was to create and manage Spotify playlists, however, as of now Jan-Feb 2026 it is not possible to create a new application in Spotify Developer Dashboard. Moreover, Spotify has similar feature now in beta mode.
+That said, the Spotify integration could be still worth exploring later, as most likely Spotify will still give recommendations based on its marketing even with specific prompt.
 
 ## 🎯 Project Status
 
