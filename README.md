@@ -1,13 +1,14 @@
 # MusicAI
 > AI-powered music recommendations with automatic YouTube playlist creation.
 
+> Untested. Unfinished. Unpolished. 
 > **⚠️ Work in Progress - MVP**
 
 Portfolio project demonstrating full-stack development with AI integration and OAuth 2.0.
 The goal of the project is not only to build a working MVP but also to analyze the current state of the AI assistance and find out if the value/tech debt ratio improved. Iteratively improve code quality so it can serve as a personal template.
 
 Note: the original idea was to create and manage Spotify playlists, however, as of now Jan-Feb 2026 it is not possible to create a new application in Spotify Developer Dashboard. Moreover, Spotify has similar feature now in beta mode.
-That said, the Spotify integration could be still worth exploring later, as most likely Spotify will still give recommendations based on its marketing even with specific prompt.
+That said, the Spotify integration could be still worth exploring later, as most likely Spotify still will provide recommendations based on its marketing needs even with specific user prompt.
 
 ## 🎯 Project Status
 
@@ -116,17 +117,6 @@ Frontend runs on `http://localhost:5173`
 - [ ] Deploy backend to Railway/Render
 - [ ] Deploy frontend to Vercel
 - [ ] Submit for Google OAuth verification (public access)
-- [ ] Add playlist editing/deletion features
+- [ ] Add an ability to add recommended songs to an existing playlist
 - [ ] Improve song search accuracy with fuzzy matching
-- [ ] Add user playlist history
-
-## 👤 Author
-
-Maksym Topor - [LinkedIn](https://linkedin.com/in/maksymtopor)
-
-Portfolio project showcasing:
-- Full-stack development (Spring Boot + React + TypeScript)
-- Third-party API integration (AI + YouTube)
-- OAuth 2.0 authentication flow
-- Clean architecture with proper error handling
-- Modern frontend with component libraries
+- [ ] Add playlist size customization by user 
