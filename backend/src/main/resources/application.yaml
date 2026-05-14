@@ -30,6 +30,12 @@ app:
 
 server:
   port: ${PORT:8080}
+  servlet:
+    session:
+      cookie:
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
+        secure: ${SESSION_COOKIE_SECURE:false}
+        http-only: true
 
 groq:
   api-key: ${GROQ_API_KEY}

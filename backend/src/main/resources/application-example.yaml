@@ -30,6 +30,12 @@ app:
 
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}   # set to 'none' in prod (cross-domain Vercel→Railway)
+        secure: ${SESSION_COOKIE_SECURE:false}        # set to 'true' in prod
+        http-only: true
 
 groq:
   api-key: YOUR_GROQ_API_KEY
