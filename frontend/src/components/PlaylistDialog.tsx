@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { X, Loader2 } from 'lucide-react'
 import type { Song } from '../types'
 import styles from './PlaylistDialog.module.css'
@@ -9,10 +9,29 @@ interface Props {
   error: string | null
   onSubmit: (name: string, songs: Song[]) => void
   onClose: () => void
+  promptHint?: string
 }
 
-export default function PlaylistDialog({ songs, creating, error, onSubmit, onClose }: Props) {
-  const [name, setName] = useState('')
+function toPlaylistName(prompt: string): string {
+  const trimmed = prompt.trim()
+  if (!trimmed) return ''
+  const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+  return capitalized.length > 50 ? capitalized.slice(0, 47) + '…' : capitalized
+}
+
+export default function PlaylistDialog({ songs, creating, error, onSubmit, onClose, promptHint = '' }: Props) {
+  const [name, setName] = useState(() => toPlaylistName(promptHint))
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape' && !creating) onClose() }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [creating, onClose])
+
+  useEffect(() => {
+    inputRef.current?.select()
+  }, [])
 
   function handleCreate() {
     if (name.trim()) onSubmit(name, songs)
@@ -52,6 +71,7 @@ export default function PlaylistDialog({ songs, creating, error, onSubmit, onClo
             Playlist name
           </label>
           <input
+            ref={inputRef}
             id="playlist-name"
             type="text"
             value={name}

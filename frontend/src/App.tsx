@@ -181,6 +181,7 @@ export default function App() {
           error={playlistError}
           onSubmit={createPlaylist}
           onClose={() => { setShowDialog(false); reset() }}
+          promptHint={prompt}
         />
       )}
 

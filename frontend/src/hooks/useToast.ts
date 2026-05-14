@@ -17,7 +17,8 @@ export function useToast() {
   const addToast = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = `${Date.now()}-${Math.random()}`
     setToasts(prev => [...prev, { ...toast, id }])
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4500)
+    const duration = toast.action ? 9000 : 4500
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), duration)
   }, [])
 
   return { toasts, addToast, removeToast }

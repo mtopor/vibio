@@ -17,7 +17,17 @@ async function fetchRecommendations(
     credentials: 'include',
     body: JSON.stringify({ prompt, size, excludedArtists, lockedSongs: contextSongs, dislikedSongs }),
   })
-  if (!res.ok) throw new Error('Failed to get recommendations')
+  if (!res.ok) {
+    if (res.status === 429) {
+      const retryAfter = res.headers.get('Retry-After')
+      const seconds = retryAfter ? parseInt(retryAfter, 10) : null
+      throw new Error(seconds
+        ? `Too many requests — try again in ${seconds}s`
+        : 'Too many requests — please wait a moment'
+      )
+    }
+    throw new Error('Failed to get recommendations')
+  }
   const data = await res.json()
   return data.songs as Song[]
 }
