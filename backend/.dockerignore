@@ -1,0 +1,7 @@
+target/
+.git/
+.idea/
+*.log
+.env*
+application-local*.yaml
+application-local*.yml

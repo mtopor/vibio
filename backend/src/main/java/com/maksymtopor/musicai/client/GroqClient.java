@@ -13,57 +13,26 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
-/**
- * Client for interacting with the Groq AI API to generate music recommendations.
- *
- * <p>This client sends user prompts to Groq's language model and receives
- * structured JSON responses containing song recommendations. The AI is instructed
- * to return a fixed number of songs in a specific format without additional commentary.
- *
- * <p>Key features:
- * <ul>
- *   <li>Input validation (length, null checks)</li>
- *   <li>Structured prompt engineering for consistent responses</li>
- *   <li>JSON parsing with error handling</li>
- *   <li>Comprehensive logging for debugging</li>
- * </ul>
- *
- * @author Maksym Topor
- * @since 1.0.0
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class GroqClient {
 
-    // Groq API configuration
     private static final String ROLE_SYSTEM = "system";
     private static final String ROLE_USER = "user";
     private static final double DEFAULT_TEMPERATURE = 0.7;
-    private static final int RECOMMENDED_SONG_COUNT = 10;
-
-    // System prompt for AI instruction
-    private static final String SYSTEM_PROMPT =
-            "You are a music recommendation expert. Return ONLY a JSON array of %d songs. " +
-                    "Format: [{\"title\":\"Song Name\",\"artist\":\"Artist Name\"}]. " +
-                    "No explanations, no markdown, just the JSON array.";
-
-    // Validation constraints
     private static final int MAX_PROMPT_LENGTH = 500;
     private static final int MIN_PROMPT_LENGTH = 3;
 
-    // Error messages
-    private static final String ERR_NULL_PROMPT = "User prompt cannot be null";
-    private static final String ERR_EMPTY_PROMPT = "User prompt cannot be empty";
-    private static final String ERR_PROMPT_TOO_SHORT = "Prompt must be at least " + MIN_PROMPT_LENGTH + " characters";
-    private static final String ERR_PROMPT_TOO_LONG = "Prompt cannot exceed " + MAX_PROMPT_LENGTH + " characters";
-    private static final String ERR_NO_RESPONSE = "Groq API returned null response";
-    private static final String ERR_EMPTY_CONTENT = "Groq API returned empty content";
-    private static final String ERR_NO_CHOICES = "Groq API returned no recommendation choices";
-    private static final String ERR_EMPTY_SONG_LIST = "Groq API returned empty song list";
-    private static final String ERR_PARSE_FAILED = "Failed to parse AI response into song list";
+    // Always fetch this many extra songs as a buffer to absorb banned-artist slippage and duplicates
+    private static final int BUFFER_MIN = 4;
+    private static final double BUFFER_RATIO = 0.35;
 
     private final WebClient groqWebClient;
     private final ObjectMapper objectMapper;
@@ -71,41 +40,91 @@ public class GroqClient {
     @Value("${groq.model}")
     private String model;
 
-    /**
-     * Requests music recommendations from Groq AI based on user prompt.
-     *
-     * <p>This method:
-     * <ol>
-     *   <li>Validates the user prompt</li>
-     *   <li>Constructs system and user messages</li>
-     *   <li>Calls Groq API with configured parameters</li>
-     *   <li>Parses JSON response into Song objects</li>
-     * </ol>
-     *
-     * <p>The AI is instructed to return exactly {@value #RECOMMENDED_SONG_COUNT} songs
-     * in a specific JSON format without additional commentary.
-     *
-     * @param userPrompt the user's music request (e.g., "upbeat workout songs")
-     * @return list of recommended songs with title and artist
-     * @throws IllegalArgumentException if prompt is invalid (null, empty, too short/long)
-     * @throws GroqApiException if API call fails or response cannot be parsed
-     */
-    public List<Song> getSongRecommendations(String userPrompt) {
-        // Validate input
+    public List<Song> getSongRecommendations(
+            String userPrompt,
+            int size,
+            List<String> excludedArtists,
+            List<Song> lockedSongs,
+            List<Song> dislikedSongs) {
+
         validatePrompt(userPrompt);
-        log.info("Requesting recommendations for prompt: '{}'", userPrompt.trim());
 
-        // Build request messages
-        GroqMessage systemMessage = createSystemMessage();
-        GroqMessage userMessage = createUserMessage(userPrompt);
+        int needed = size - lockedSongs.size();
+        if (needed < 1) throw new IllegalArgumentException("All songs are locked — nothing to generate");
 
+        Set<String> banned  = toLowerSet(excludedArtists);
+        Set<String> context = toKeySet(lockedSongs);
+        context.addAll(toKeySet(dislikedSongs)); // disliked songs are also filtered from results
+
+        log.info("Requesting {} songs (needed={}, buffer={}) | banned={}, locked={}, disliked={}",
+                needed + buffer(needed), needed, buffer(needed),
+                excludedArtists.size(), lockedSongs.size(), dislikedSongs.size());
+
+        // ── First attempt with buffer ──────────────────────────────────────
+        List<Song> raw      = callGroq(needed + buffer(needed), userPrompt, excludedArtists, lockedSongs, dislikedSongs);
+        List<Song> filtered = applyFilters(raw, banned, context);
+
+        if (filtered.size() >= needed) {
+            return filtered.subList(0, needed);
+        }
+
+        // ── Single retry for whatever is still missing ─────────────────────
+        int missing = needed - filtered.size();
+        log.warn("Buffer insufficient after filter ({}/{}) — retrying for {} more", filtered.size(), needed, missing);
+
+        List<Song> alreadyHave = new ArrayList<>(lockedSongs);
+        alreadyHave.addAll(filtered);
+        Set<String> extendedContext = toKeySet(alreadyHave);
+        extendedContext.addAll(toKeySet(dislikedSongs));
+
+        List<Song> extra = callGroq(missing + buffer(missing), userPrompt, excludedArtists, alreadyHave, dislikedSongs);
+        List<Song> filteredExtra = applyFilters(extra, banned, extendedContext);
+
+        filtered.addAll(filteredExtra.stream().limit(missing).toList());
+
+        if (filtered.size() < needed) {
+            log.warn("Could only fill {}/{} songs after retry", filtered.size(), needed);
+        }
+        return filtered.stream().limit(needed).collect(Collectors.toList());
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private int buffer(int needed) {
+        return Math.max(BUFFER_MIN, (int) Math.ceil(needed * BUFFER_RATIO));
+    }
+
+    private String songKey(Song s) {
+        return s.getTitle().trim().toLowerCase() + "|" + s.getArtist().trim().toLowerCase();
+    }
+
+    private Set<String> toKeySet(List<Song> songs) {
+        return songs.stream().map(this::songKey).collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private Set<String> toLowerSet(List<String> items) {
+        return items.stream().map(String::toLowerCase).collect(Collectors.toCollection(HashSet::new));
+    }
+
+    /** Remove banned artists, songs already in context, and within-batch duplicates. */
+    private List<Song> applyFilters(List<Song> songs, Set<String> banned, Set<String> context) {
+        Set<String> seen = new HashSet<>(context);
+        return songs.stream()
+                .filter(s -> !banned.contains(s.getArtist().trim().toLowerCase()))
+                .filter(s -> seen.add(songKey(s)))   // add returns false if already present → deduplicates
+                .collect(Collectors.toList());
+    }
+
+    private List<Song> callGroq(int count, String userPrompt, List<String> excludedArtists, List<Song> avoid, List<Song> disliked) {
         GroqRequest request = new GroqRequest(
                 model,
-                List.of(systemMessage, userMessage),
+                List.of(
+                        new GroqMessage(ROLE_SYSTEM, buildSystemPrompt(count, excludedArtists, avoid, disliked)),
+                        new GroqMessage(ROLE_USER, userPrompt.trim())
+                ),
                 DEFAULT_TEMPERATURE
         );
 
-        // Call Groq API
         GroqResponse response = groqWebClient
                 .post()
                 .bodyValue(request)
@@ -113,122 +132,67 @@ public class GroqClient {
                 .bodyToMono(GroqResponse.class)
                 .block();
 
-        // Validate response
-        if (response == null) {
-            log.error("Groq API returned null response");
-            throw new GroqApiException(ERR_NO_RESPONSE);
+        if (response == null || response.getChoices() == null || response.getChoices().isEmpty()) {
+            throw new GroqApiException("Groq API returned empty response");
         }
 
-        if (response.getChoices() == null || response.getChoices().isEmpty()) {
-            log.error("Groq API returned no choices");
-            throw new GroqApiException(ERR_NO_CHOICES);
-        }
-
-        // Extract and parse JSON content
-        String jsonContent = response.getChoices().get(0).getMessage().getContent();
-        log.debug("Received JSON from Groq: {}", jsonContent);
-
-        return parseJsonResponse(jsonContent);
+        String json = response.getChoices().get(0).getMessage().getContent();
+        log.debug("Groq raw response: {}", json);
+        return parseJsonResponse(json);
     }
 
-    /**
-     * Validates the user prompt meets requirements.
-     *
-     * <p>Checks for:
-     * <ul>
-     *   <li>Non-null value</li>
-     *   <li>Non-empty after trimming</li>
-     *   <li>Minimum length of {@value #MIN_PROMPT_LENGTH} characters</li>
-     *   <li>Maximum length of {@value #MAX_PROMPT_LENGTH} characters</li>
-     * </ul>
-     *
-     * @param prompt the user's music request
-     * @throws IllegalArgumentException if prompt is invalid
-     */
+    private String buildSystemPrompt(int count, List<String> excludedArtists, List<Song> avoid, List<Song> disliked) {
+        StringBuilder sb = new StringBuilder("You are a music recommendation expert.\n\n");
+
+        if (!excludedArtists.isEmpty()) {
+            sb.append("BANNED ARTISTS — never suggest any song by these artists under any circumstances: ")
+              .append(String.join(", ", excludedArtists)).append(".\n\n");
+        }
+
+        if (!disliked.isEmpty()) {
+            String listed = disliked.stream()
+                    .map(s -> "\"" + s.getTitle() + "\" by " + s.getArtist())
+                    .collect(Collectors.joining(", "));
+            sb.append("DISLIKED — the user explicitly rejected these songs. Do NOT suggest them or sonically similar tracks: ")
+              .append(listed).append(".\n\n");
+        }
+
+        if (!avoid.isEmpty()) {
+            String listed = avoid.stream()
+                    .map(s -> "\"" + s.getTitle() + "\" by " + s.getArtist())
+                    .collect(Collectors.joining(", "));
+            sb.append("Already selected — do NOT repeat these songs: ").append(listed).append(".\n\n");
+        }
+
+        sb.append("Return ONLY a JSON array of exactly ").append(count).append(" songs. ")
+          .append("Format: [{\"title\":\"Song Name\",\"artist\":\"Artist Name\"}]. ")
+          .append("No explanations, no markdown — just the JSON array.");
+
+        if (!excludedArtists.isEmpty()) {
+            sb.append(" REMINDER: any song by ")
+              .append(String.join(", ", excludedArtists))
+              .append(" is strictly forbidden.");
+        }
+
+        return sb.toString();
+    }
+
     private void validatePrompt(String prompt) {
-        if (prompt == null) {
-            throw new IllegalArgumentException(ERR_NULL_PROMPT);
-        }
-
-        String trimmed = prompt.trim();
-
-        if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException(ERR_EMPTY_PROMPT);
-        }
-
-        if (trimmed.length() < MIN_PROMPT_LENGTH) {
-            throw new IllegalArgumentException(ERR_PROMPT_TOO_SHORT);
-        }
-
-        if (trimmed.length() > MAX_PROMPT_LENGTH) {
-            throw new IllegalArgumentException(ERR_PROMPT_TOO_LONG);
-        }
+        if (prompt == null || prompt.trim().isEmpty()) throw new IllegalArgumentException("Prompt cannot be null or empty");
+        if (prompt.trim().length() < MIN_PROMPT_LENGTH) throw new IllegalArgumentException("Prompt too short");
+        if (prompt.trim().length() > MAX_PROMPT_LENGTH) throw new IllegalArgumentException("Prompt too long");
     }
 
-    /**
-     * Creates the system instruction message for Groq AI.
-     *
-     * <p>The system message instructs the AI to:
-     * <ul>
-     *   <li>Act as a music recommendation expert</li>
-     *   <li>Return exactly {@value #RECOMMENDED_SONG_COUNT} songs</li>
-     *   <li>Use strict JSON format without markdown or explanations</li>
-     * </ul>
-     *
-     * @return configured system message with formatting instructions
-     */
-    private GroqMessage createSystemMessage() {
-        String formattedPrompt = String.format(SYSTEM_PROMPT, RECOMMENDED_SONG_COUNT);
-        return new GroqMessage(ROLE_SYSTEM, formattedPrompt);
-    }
-
-    /**
-     * Creates the user request message for Groq AI.
-     *
-     * <p>Trims whitespace from the prompt to ensure clean input to the AI.
-     *
-     * @param prompt the user's music request
-     * @return user message containing the trimmed prompt
-     */
-    private GroqMessage createUserMessage(String prompt) {
-        return new GroqMessage(ROLE_USER, prompt.trim());
-    }
-
-    /**
-     * Parses Groq AI's JSON response into a list of songs.
-     *
-     * <p>Validates that:
-     * <ul>
-     *   <li>JSON content is not null or empty</li>
-     *   <li>Parsing succeeds without Jackson exceptions</li>
-     *   <li>Result contains at least one song</li>
-     * </ul>
-     *
-     * @param jsonContent raw JSON string from Groq API
-     * @return list of parsed songs
-     * @throws GroqApiException if JSON parsing fails or content is invalid
-     */
-    private List<Song> parseJsonResponse(String jsonContent) {
-        if (jsonContent == null || jsonContent.trim().isEmpty()) {
-            throw new GroqApiException(ERR_EMPTY_CONTENT);
-        }
-
+    private List<Song> parseJsonResponse(String json) {
+        if (json == null || json.trim().isEmpty()) throw new GroqApiException("Groq API returned empty content");
         try {
-            List<Song> songs = objectMapper.readValue(
-                    jsonContent,
-                    new TypeReference<List<Song>>() {}
-            );
-
-            if (songs == null || songs.isEmpty()) {
-                throw new GroqApiException(ERR_EMPTY_SONG_LIST);
-            }
-
-            log.info("Successfully parsed {} songs from Groq response", songs.size());
+            List<Song> songs = objectMapper.readValue(json, new TypeReference<List<Song>>() {});
+            if (songs == null || songs.isEmpty()) throw new GroqApiException("Groq API returned empty song list");
+            log.info("Parsed {} songs from Groq response", songs.size());
             return songs;
-
         } catch (Exception e) {
-            log.error("Failed to parse Groq response. Content: {}", jsonContent, e);
-            throw new GroqApiException(ERR_PARSE_FAILED, e);
+            log.error("Failed to parse Groq response: {}", json, e);
+            throw new GroqApiException("Failed to parse AI response", e);
         }
     }
 }

@@ -1,0 +1,55 @@
+.app {
+  min-height: 100vh;
+  position: relative;
+}
+
+/* ── Single-column (no results) ──────────────────────────────────────────── */
+
+.main {
+  position: relative;
+  z-index: 1;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--page-padding) 5rem;
+  transition: max-width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Two-column split (results visible) ──────────────────────────────────── */
+
+.main-split {
+  max-width: var(--content-width-wide);
+  display: grid;
+  grid-template-columns: 26rem 1fr;
+  gap: 2rem;
+  padding-top: 1.5rem; /* single source of truth for top spacing — equal for both columns */
+}
+
+.left-panel {
+  position: sticky;
+  top: calc(var(--header-height) + 1rem);
+  align-self: start; /* only the left panel starts at top — right panel stretches naturally */
+  animation: fadeUp 0.35s ease both;
+}
+
+.right-panel {
+  min-width: 0; /* prevent grid blowout on long titles */
+  animation: panel-slide-in 0.4s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both;
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 52rem) {
+  .main-split {
+    grid-template-columns: 1fr;
+    padding-top: 0;
+  }
+
+  .left-panel {
+    position: static;
+    align-self: auto;
+  }
+
+  .right-panel {
+    animation: fadeUp 0.4s ease both;
+  }
+}

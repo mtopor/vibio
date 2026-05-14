@@ -1,0 +1,112 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: rgba(13, 20, 33, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--page-padding);
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── Logo button ─────────────────────────────────────────────────────────── */
+
+.logo-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.logo-btn:hover {
+  opacity: 0.82;
+}
+
+.logo-btn:active {
+  transform: scale(0.96);
+}
+
+.logo-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  transition: box-shadow 0.2s;
+}
+
+.logo-btn:hover .logo-icon {
+  box-shadow: 0 0 24px rgba(0, 212, 170, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.logo-name {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  background: linear-gradient(90deg, #00D4AA 0%, #60A5FA 50%, #7C3AED 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Auth ────────────────────────────────────────────────────────────────── */
+
+.auth {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.username {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.sign-out-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--color-text-2);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.sign-out-btn:hover {
+  background-color: var(--color-surface-hover);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.spotify-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  background-color: var(--color-spotify);
+  color: #000;
+  transition: background-color 0.15s;
+}
+
+.spotify-btn:hover {
+  background-color: var(--color-spotify-hover);
+}

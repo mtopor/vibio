@@ -1,0 +1,137 @@
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.band {
+  position: absolute;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+/* ── Left: violet curtain, upper ──────────────────────────────── */
+
+.band-1 {
+  left: -12%;
+  top: 8%;
+  width: 42vw;
+  height: 65vh;
+  background: radial-gradient(
+    ellipse 100% 70% at 0% 30%,
+    rgba(124, 58, 237, 0.55) 0%,
+    rgba(90, 30, 200, 0.22) 45%,
+    transparent 100%
+  );
+  filter: blur(32px);
+  animation: wave-1 13s ease-in-out infinite;
+}
+
+/* ── Right: teal ribbon, mid ──────────────────────────────────── */
+
+.band-2 {
+  right: -12%;
+  top: 20%;
+  width: 44vw;
+  height: 65vh;
+  background: radial-gradient(
+    ellipse 100% 70% at 100% 55%,
+    rgba(0, 212, 170, 0.5) 0%,
+    rgba(0, 180, 140, 0.2) 50%,
+    transparent 100%
+  );
+  filter: blur(36px);
+  animation: wave-2 17s ease-in-out infinite;
+}
+
+/* ── Left: blue shimmer, lower ────────────────────────────────── */
+
+.band-3 {
+  left: -8%;
+  top: 45%;
+  width: 38vw;
+  height: 60vh;
+  background: radial-gradient(
+    ellipse 100% 70% at 0% 65%,
+    rgba(96, 165, 250, 0.3) 0%,
+    rgba(60, 120, 220, 0.1) 55%,
+    transparent 100%
+  );
+  filter: blur(48px);
+  animation: wave-3 21s ease-in-out infinite;
+}
+
+/* ── Right: indigo accent, upper ──────────────────────────────── */
+
+.band-4 {
+  right: -8%;
+  top: 0%;
+  width: 36vw;
+  height: 55vh;
+  background: radial-gradient(
+    ellipse 100% 70% at 100% 20%,
+    rgba(139, 92, 246, 0.35) 0%,
+    rgba(109, 40, 217, 0.12) 55%,
+    transparent 100%
+  );
+  filter: blur(40px);
+  animation: wave-4 15s ease-in-out infinite;
+}
+
+/* ── Right: wide teal wash, lower ─────────────────────────────── */
+
+.band-5 {
+  right: -18%;
+  top: 50%;
+  width: 52vw;
+  height: 60vh;
+  background: radial-gradient(
+    ellipse 100% 60% at 100% 75%,
+    rgba(0, 212, 170, 0.18) 0%,
+    rgba(0, 150, 120, 0.07) 60%,
+    transparent 100%
+  );
+  filter: blur(60px);
+  animation: wave-5 25s ease-in-out infinite;
+}
+
+/* ── Keyframes ────────────────────────────────────────────────── */
+
+@keyframes wave-1 {
+  0%   { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.9; }
+  25%  { transform: translateX(-3%)  translateY(-14px) scaleY(1.04); opacity: 1;   }
+  50%  { transform: translateX(2%)   translateY(10px)  scaleY(0.97); opacity: 0.75; }
+  75%  { transform: translateX(-5%)  translateY(-6px)  scaleY(1.05); opacity: 0.95; }
+  100% { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.9; }
+}
+
+@keyframes wave-2 {
+  0%   { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.8; }
+  20%  { transform: translateX(4%)   translateY(16px)  scaleY(1.06); opacity: 1;   }
+  50%  { transform: translateX(-3%)  translateY(-12px) scaleY(0.95); opacity: 0.65; }
+  80%  { transform: translateX(2%)   translateY(8px)   scaleY(1.03); opacity: 0.9; }
+  100% { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.8; }
+}
+
+@keyframes wave-3 {
+  0%   { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.6; }
+  30%  { transform: translateX(-6%)  translateY(-18px) scaleY(1.05); opacity: 0.85; }
+  60%  { transform: translateX(3%)   translateY(14px)  scaleY(0.96); opacity: 0.5; }
+  100% { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.6; }
+}
+
+@keyframes wave-4 {
+  0%   { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.55; }
+  35%  { transform: translateX(7%)   translateY(-12px) scaleY(1.07); opacity: 0.8;  }
+  65%  { transform: translateX(-4%)  translateY(18px)  scaleY(0.93); opacity: 0.4;  }
+  100% { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.55; }
+}
+
+@keyframes wave-5 {
+  0%   { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.7; }
+  40%  { transform: translateX(5%)   translateY(-10px) scaleY(1.03); opacity: 0.9; }
+  70%  { transform: translateX(-3%)  translateY(12px)  scaleY(0.98); opacity: 0.55; }
+  100% { transform: translateX(0%)   translateY(0px)   scaleY(1);    opacity: 0.7; }
+}

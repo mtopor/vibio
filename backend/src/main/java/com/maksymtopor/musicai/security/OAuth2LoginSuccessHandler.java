@@ -32,8 +32,8 @@ import java.io.IOException;
 @Slf4j
 public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
-    // OAuth2 attributes
-    private static final String OAUTH_ATTR_NAME = "name";
+    // Spotify uses display_name instead of name
+    private static final String OAUTH_ATTR_NAME = "display_name";
 
     // Log messages
     private static final String LOG_LOGIN_SUCCESS = "User logged in successfully: '{}'";
@@ -72,7 +72,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
             log.debug(LOG_REDIRECT, frontendUrl);
         }
 
-        getRedirectStrategy().sendRedirect(request, response, frontendUrl);
+        getRedirectStrategy().sendRedirect(request, response, frontendUrl + "?login=success");
     }
 
     /**

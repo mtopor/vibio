@@ -34,12 +34,10 @@ build/
 .vscode/
 
 ### ⭐ SECRETS - DO NOT COMMIT ###
-**/application.yml
-**/application.yaml
-**/application-*.yml
-**/application-*.yaml
-!**/application-example.yml
-!**/application-example.yaml
+# application.yaml is safe to commit — all secrets are ${ENV_VAR} references
+# Use application-local.yaml for local dev with actual values
+**/application-local.yml
+**/application-local.yaml
 .env
 .env.local
 .env.*.local

@@ -1,0 +1,119 @@
+import type { Song } from '../types'
+import { usePersistentState } from './usePersistentState'
+import { useState } from 'react'
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080'
+
+async function fetchRecommendations(
+  prompt: string,
+  size: number,
+  excludedArtists: string[],
+  contextSongs: Song[],
+  dislikedSongs: Song[] = [],
+): Promise<Song[]> {
+  const res = await fetch(`${API_BASE}/api/recommendations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ prompt, size, excludedArtists, lockedSongs: contextSongs, dislikedSongs }),
+  })
+  if (!res.ok) throw new Error('Failed to get recommendations')
+  const data = await res.json()
+  return data.songs as Song[]
+}
+
+export function useRecommendations() {
+  const [songs, setSongs] = usePersistentState<Song[]>('vibio_songs', [])
+  const [loading, setLoading] = useState(false)
+  const [replacingIdx, setReplacingIdx] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const getRecommendations = async (
+    prompt: string,
+    size: number,
+    excludedArtists: string[],
+  ) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const newSongs = await fetchRecommendations(prompt, size, excludedArtists, [])
+      setSongs(newSongs)
+    } catch {
+      setError('Could not get recommendations. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const reshuffle = async (
+    prompt: string,
+    excludedArtists: string[],
+    currentSongs: Song[],
+    lockedIndices: Set<number>,
+    dislikedSongs: Song[],
+  ) => {
+    const locked = currentSongs.filter((_, i) => lockedIndices.has(i))
+    const needed = currentSongs.length - locked.length
+
+    setLoading(true)
+    setError(null)
+    try {
+      const newSongs = await fetchRecommendations(prompt, needed, excludedArtists, currentSongs, dislikedSongs)
+
+      const result: Song[] = []
+      let newIdx = 0
+      for (let i = 0; i < currentSongs.length; i++) {
+        if (lockedIndices.has(i)) {
+          result.push(currentSongs[i])
+        } else if (newIdx < newSongs.length) {
+          result.push(newSongs[newIdx++])
+        }
+      }
+      setSongs(result)
+    } catch {
+      setError('Could not reshuffle. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const replaceSong = async (
+    index: number,
+    prompt: string,
+    excludedArtists: string[],
+    currentSongs: Song[],
+    dislikedSongs: Song[],
+  ) => {
+    setReplacingIdx(index)
+    setError(null)
+    try {
+      // Pass all current songs + all disliked as context — backend avoids every one of them
+      const context = [
+        ...currentSongs,
+        ...dislikedSongs.filter(d => !currentSongs.some(s => s.title === d.title && s.artist === d.artist)),
+      ]
+      const newSongs = await fetchRecommendations(prompt, 1, excludedArtists, context, dislikedSongs)
+      if (newSongs.length > 0) {
+        setSongs(prev => prev.map((s, i) => i === index ? newSongs[0] : s))
+      }
+    } catch {
+      setError('Could not replace track. Please try again.')
+    } finally {
+      setReplacingIdx(null)
+    }
+  }
+
+  const clearSongs = () => setSongs([])
+  const clearError = () => setError(null)
+
+  const reorderSongs = (from: number, to: number) => {
+    setSongs(prev => {
+      const next = [...prev]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
+  }
+
+  return { songs, loading, replacingIdx, error, getRecommendations, reshuffle, replaceSong, clearSongs, clearError, reorderSongs }
+}

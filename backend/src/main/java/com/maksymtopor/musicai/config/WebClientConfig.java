@@ -37,16 +37,9 @@ public class WebClientConfig {
     @Value("${groq.api-key}")
     private String groqApiKey;
 
-    @Value("${youtube.api-url}")
-    private String youtubeApiUrl;
+    @Value("${spotify.api-url}")
+    private String spotifyApiUrl;
 
-    /**
-     * Creates a WebClient configured for Groq AI API requests.
-     * Includes authentication header and appropriate timeouts for AI model inference.
-     *
-     * @return configured WebClient for Groq API
-     * @throws IllegalArgumentException if groqApiUrl or groqApiKey is null or empty
-     */
     @Bean
     public WebClient groqWebClient() {
         validateConfig(groqApiUrl, "groq.api-url");
@@ -65,24 +58,15 @@ public class WebClientConfig {
                 .build();
     }
 
-    /**
-     * Creates a WebClient configured for YouTube Data API requests.
-     * Does not include authentication as OAuth tokens are provided per-request.
-     *
-     * @return configured WebClient for YouTube API
-     * @throws IllegalArgumentException if youtubeApiUrl is null or empty
-     */
     @Bean
-    public WebClient youtubeWebClient() {
-        validateConfig(youtubeApiUrl, "youtube.api-url");
+    public WebClient spotifyWebClient() {
+        validateConfig(spotifyApiUrl, "spotify.api-url");
 
-        log.info("Initializing YouTube WebClient with base URL: {}", youtubeApiUrl);
-
-        HttpClient httpClient = createHttpClient();
+        log.info("Initializing Spotify WebClient with base URL: {}", spotifyApiUrl);
 
         return WebClient.builder()
-                .baseUrl(youtubeApiUrl)
-                .clientConnector(new ReactorClientHttpConnector(httpClient))
+                .baseUrl(spotifyApiUrl)
+                .clientConnector(new ReactorClientHttpConnector(createHttpClient()))
                 .exchangeStrategies(createExchangeStrategies())
                 .build();
     }

@@ -1,12 +1,17 @@
 package com.maksymtopor.musicai.security;
 
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.InMemoryOAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
@@ -23,7 +28,7 @@ import java.util.List;
  *
  * <p>This configuration:
  * <ul>
- *   <li>Enables OAuth 2.0 login with Google for YouTube API access</li>
+ *   <li>Enables OAuth 2.0 login with Spotify</li>
  *   <li>Configures CORS to allow frontend requests</li>
  *   <li>Defines public and protected endpoints</li>
  *   <li>Manages OAuth2 authorized client storage</li>
@@ -32,14 +37,14 @@ import java.util.List;
  * <p>Public endpoints (no authentication required):
  * <ul>
  *   <li>/api/recommendations - AI music recommendations</li>
- *   <li>/api/auth/** - Authentication status and callbacks</li>
+ *   <li>/api/auth/** - Authentication status</li>
  *   <li>/login/** - OAuth login endpoints</li>
  *   <li>/oauth2/** - OAuth callback endpoints</li>
  * </ul>
  *
  * <p>Protected endpoints (authentication required):
  * <ul>
- *   <li>/api/playlists - Creating YouTube playlists</li>
+ *   <li>/api/playlists - Creating Spotify playlists</li>
  * </ul>
  *
  * @author Maksym Topor
@@ -76,14 +81,14 @@ public class SecurityConfig {
     private String frontendUrl;
 
     /**
-     * Configures the security filter chain with OAuth 2.0 login and CORS support.
+     * Configures the security filter chain with Spotify OAuth 2.0 login and CORS support.
      *
      * <p>Security configuration:
      * <ul>
-     *   <li>CORS enabled for frontend communication</li>
-     *   <li>CSRF disabled (using token-based auth)</li>
-     *   <li>Public endpoints for recommendations and auth</li>
-     *   <li>Protected endpoints require OAuth2 authentication</li>
+     *   <li>CORS enabled for frontend communication (origin locked to APP_FRONTEND_URL)</li>
+     *   <li>CSRF disabled — session cookie is same-site and CORS restricts cross-origin requests</li>
+     *   <li>Public endpoints for recommendations and auth status</li>
+     *   <li>Protected endpoints require Spotify OAuth2 authentication</li>
      *   <li>Custom success handler for OAuth login</li>
      *   <li>Logout redirects to frontend with session cleanup</li>
      * </ul>
@@ -108,6 +113,15 @@ public class SecurityConfig {
                         .requestMatchers(PATTERN_LOGIN).permitAll()
                         .requestMatchers(PATTERN_OAUTH2).permitAll()
                         .anyRequest().authenticated()
+                )
+
+                // Return 401 for unauthenticated API requests instead of redirecting to OAuth
+                .exceptionHandling(ex -> ex
+                        .defaultAuthenticationEntryPointFor(
+                                (request, response, authException) ->
+                                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"),
+                                request -> request.getRequestURI().startsWith("/api/")
+                        )
                 )
 
                 // Configure OAuth2 login
@@ -170,17 +184,32 @@ public class SecurityConfig {
 
     /**
      * Creates an in-memory service for storing OAuth 2.0 authorized client information.
-     *
-     * <p>This service stores OAuth2 access tokens and refresh tokens in memory.
-     * For production environments with multiple instances, consider using a
-     * database-backed implementation like JdbcOAuth2AuthorizedClientService.
-     *
-     * @param clientRegistrationRepository the client registration repository
-     * @return the OAuth2AuthorizedClientService for managing authorized clients
      */
     @Bean
     public OAuth2AuthorizedClientService authorizedClientService(
             ClientRegistrationRepository clientRegistrationRepository) {
         return new InMemoryOAuth2AuthorizedClientService(clientRegistrationRepository);
+    }
+
+    /**
+     * Creates an OAuth2 authorized client manager that supports automatic token refresh.
+     * Uses the service-based manager so it works outside of a servlet request context.
+     */
+    @Bean
+    public OAuth2AuthorizedClientManager authorizedClientManager(
+            ClientRegistrationRepository clientRegistrationRepository,
+            OAuth2AuthorizedClientService authorizedClientService) {
+
+        OAuth2AuthorizedClientProvider provider = OAuth2AuthorizedClientProviderBuilder.builder()
+                .authorizationCode()
+                .refreshToken()
+                .build();
+
+        AuthorizedClientServiceOAuth2AuthorizedClientManager manager =
+                new AuthorizedClientServiceOAuth2AuthorizedClientManager(
+                        clientRegistrationRepository, authorizedClientService);
+        manager.setAuthorizedClientProvider(provider);
+
+        return manager;
     }
 }
