@@ -37,14 +37,14 @@ public class SpotifyClient {
                     .block();
 
             if (response == null
-                    || response.getTracks() == null
-                    || response.getTracks().getItems() == null
-                    || response.getTracks().getItems().isEmpty()) {
+                    || response.tracks() == null
+                    || response.tracks().items() == null
+                    || response.tracks().items().isEmpty()) {
                 log.warn("No track found for: '{}'", query);
                 return null;
             }
 
-            String trackUri = response.getTracks().getItems().get(0).getUri();
+            String trackUri = response.tracks().items().get(0).uri();
             log.info("Found track URI: {}", trackUri);
             return trackUri;
 
@@ -70,12 +70,12 @@ public class SpotifyClient {
                     .bodyToMono(SpotifyPlaylistResponse.class)
                     .block();
 
-            if (response == null || response.getId() == null) {
+            if (response == null || response.id() == null) {
                 throw new SpotifyApiException("Playlist creation returned no ID");
             }
 
-            log.info("Created playlist with ID: {}", response.getId());
-            return response.getId();
+            log.info("Created playlist with ID: {}", response.id());
+            return response.id();
 
         } catch (SpotifyApiException e) {
             throw e;

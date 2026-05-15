@@ -95,7 +95,7 @@ public class GroqClient {
     }
 
     private String songKey(Song s) {
-        return s.getTitle().trim().toLowerCase() + "|" + s.getArtist().trim().toLowerCase();
+        return s.title().trim().toLowerCase() + "|" + s.artist().trim().toLowerCase();
     }
 
     private Set<String> toKeySet(List<Song> songs) {
@@ -110,7 +110,7 @@ public class GroqClient {
     private List<Song> applyFilters(List<Song> songs, Set<String> banned, Set<String> context) {
         Set<String> seen = new HashSet<>(context);
         return songs.stream()
-                .filter(s -> !banned.contains(s.getArtist().trim().toLowerCase()))
+                .filter(s -> !banned.contains(s.artist().trim().toLowerCase()))
                 .filter(s -> seen.add(songKey(s)))   // add returns false if already present → deduplicates
                 .collect(Collectors.toList());
     }
@@ -132,11 +132,11 @@ public class GroqClient {
                 .bodyToMono(GroqResponse.class)
                 .block();
 
-        if (response == null || response.getChoices() == null || response.getChoices().isEmpty()) {
+        if (response == null || response.choices() == null || response.choices().isEmpty()) {
             throw new GroqApiException("Groq API returned empty response");
         }
 
-        String json = response.getChoices().get(0).getMessage().getContent();
+        String json = response.choices().get(0).message().content();
         log.debug("Groq raw response: {}", json);
         return parseJsonResponse(json);
     }
@@ -151,7 +151,7 @@ public class GroqClient {
 
         if (!disliked.isEmpty()) {
             String listed = disliked.stream()
-                    .map(s -> "\"" + s.getTitle() + "\" by " + s.getArtist())
+                    .map(s -> "\"" + s.title() + "\" by " + s.artist())
                     .collect(Collectors.joining(", "));
             sb.append("DISLIKED — the user explicitly rejected these songs. Do NOT suggest them or sonically similar tracks: ")
               .append(listed).append(".\n\n");
@@ -159,7 +159,7 @@ public class GroqClient {
 
         if (!avoid.isEmpty()) {
             String listed = avoid.stream()
-                    .map(s -> "\"" + s.getTitle() + "\" by " + s.getArtist())
+                    .map(s -> "\"" + s.title() + "\" by " + s.artist())
                     .collect(Collectors.joining(", "));
             sb.append("Already selected — do NOT repeat these songs: ").append(listed).append(".\n\n");
         }

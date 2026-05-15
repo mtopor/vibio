@@ -1,8 +1,7 @@
 import type { Song } from '../types'
 import { usePersistentState } from './usePersistentState'
-import { useState } from 'react'
-
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080'
+import { useRef, useState } from 'react'
+import { API_BASE } from '../config'
 
 async function fetchRecommendations(
   prompt: string,
@@ -10,11 +9,13 @@ async function fetchRecommendations(
   excludedArtists: string[],
   contextSongs: Song[],
   dislikedSongs: Song[] = [],
+  signal?: AbortSignal,
 ): Promise<Song[]> {
   const res = await fetch(`${API_BASE}/api/recommendations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
+    signal,
     body: JSON.stringify({ prompt, size, excludedArtists, lockedSongs: contextSongs, dislikedSongs }),
   })
   if (!res.ok) {
@@ -38,18 +39,24 @@ export function useRecommendations() {
   const [replacingIdx, setReplacingIdx] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Cancels any in-flight generate/reshuffle if the user fires another one
+  const abortRef = useRef<AbortController | null>(null)
+
   const getRecommendations = async (
     prompt: string,
     size: number,
     excludedArtists: string[],
   ) => {
+    abortRef.current?.abort()
+    abortRef.current = new AbortController()
     setLoading(true)
     setError(null)
     try {
-      const newSongs = await fetchRecommendations(prompt, size, excludedArtists, [])
+      const newSongs = await fetchRecommendations(prompt, size, excludedArtists, [], [], abortRef.current.signal)
       setSongs(newSongs)
-    } catch {
-      setError('Could not get recommendations. Please try again.')
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setError(err instanceof Error ? err.message : 'Could not get recommendations. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -62,13 +69,16 @@ export function useRecommendations() {
     lockedIndices: Set<number>,
     dislikedSongs: Song[],
   ) => {
-    const locked = currentSongs.filter((_, i) => lockedIndices.has(i))
-    const needed = currentSongs.length - locked.length
+    abortRef.current?.abort()
+    abortRef.current = new AbortController()
+    const needed = currentSongs.length - lockedIndices.size
 
     setLoading(true)
     setError(null)
     try {
-      const newSongs = await fetchRecommendations(prompt, needed, excludedArtists, currentSongs, dislikedSongs)
+      const newSongs = await fetchRecommendations(
+        prompt, needed, excludedArtists, currentSongs, dislikedSongs, abortRef.current.signal,
+      )
 
       const result: Song[] = []
       let newIdx = 0
@@ -80,8 +90,9 @@ export function useRecommendations() {
         }
       }
       setSongs(result)
-    } catch {
-      setError('Could not reshuffle. Please try again.')
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setError(err instanceof Error ? err.message : 'Could not reshuffle. Please try again.')
     } finally {
       setLoading(false)
     }

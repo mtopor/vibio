@@ -1,25 +1,15 @@
 package com.maksymtopor.musicai.model.spotify;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import lombok.Data;
 
 import java.util.List;
 
-@Data
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class SpotifySearchResponse {
+public record SpotifySearchResponse(Tracks tracks) {
 
-    private Tracks tracks;
-
-    @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class Tracks {
-        private List<Item> items;
-    }
+    public record Tracks(List<Item> items) {}
 
-    @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class Item {
-        private String uri;
-    }
+    public record Item(String uri) {}
 }

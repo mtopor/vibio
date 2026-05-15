@@ -41,7 +41,7 @@ public class PlaylistService {
                     continue;
                 }
                 try {
-                    String query = "track:" + song.getTitle().trim() + " artist:" + song.getArtist().trim();
+                    String query = "track:" + song.title().trim() + " artist:" + song.artist().trim();
                     String uri = spotifyClient.searchTrack(query, accessToken);
                     if (uri != null) {
                         trackUris.add(uri);
@@ -49,7 +49,7 @@ public class PlaylistService {
                         failed++;
                     }
                 } catch (Exception e) {
-                    log.error("Failed to find '{}' by '{}'", song.getTitle(), song.getArtist(), e);
+                    log.error("Failed to find '{}' by '{}'", song.title(), song.artist(), e);
                     failed++;
                 }
             }
@@ -68,8 +68,8 @@ public class PlaylistService {
 
     private boolean isValid(Song song) {
         return song != null
-                && song.getTitle() != null && !song.getTitle().trim().isEmpty()
-                && song.getArtist() != null && !song.getArtist().trim().isEmpty();
+                && song.title() != null && !song.title().trim().isEmpty()
+                && song.artist() != null && !song.artist().trim().isEmpty();
     }
 
     private void validateRequest(PlaylistRequest request) {

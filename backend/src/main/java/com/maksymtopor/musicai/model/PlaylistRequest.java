@@ -1,5 +1,6 @@
 package com.maksymtopor.musicai.model;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
@@ -37,5 +38,6 @@ public class PlaylistRequest {
      */
     @NotEmpty(message = "At least one song is required")
     @Size(max = 50, message = "Cannot add more than 50 songs to a playlist")
+    @Valid
     private List<Song> songs;
 }

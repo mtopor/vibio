@@ -36,12 +36,20 @@ public class GlobalExceptionHandler {
                 Map.of("error", ex.getMessage())));
     }
 
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex) {
-        log.error("Invalid state: {}", ex.getMessage());
+    @ExceptionHandler(NotAuthenticatedException.class)
+    public ResponseEntity<ErrorResponse> handleNotAuthenticated(NotAuthenticatedException ex) {
+        log.warn("Authentication required: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse(
                 LocalDateTime.now(), HttpStatus.UNAUTHORIZED.value(), "Authentication required",
                 Map.of("error", ex.getMessage())));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex) {
+        log.error("Unexpected state", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ErrorResponse(
+                LocalDateTime.now(), HttpStatus.INTERNAL_SERVER_ERROR.value(), "Internal server error",
+                Map.of("error", "An unexpected error occurred")));
     }
 
     @ExceptionHandler(SpotifyApiException.class)

@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+
+// Module-level cache so album art isn't re-fetched when a card remounts for the same song
+const artCache = new Map<string, string>()
 import { Lock, LockOpen, VolumeX, Music, GripVertical, ThumbsDown } from 'lucide-react'
 import type { Song } from '../types'
 import styles from './SongCard.module.css'
@@ -15,12 +18,17 @@ interface Props {
 }
 
 export default function SongCard({ song, index, locked, muted, replacing, onToggleLock, onMute, onThumbsDown }: Props) {
-  const [artUrl, setArtUrl] = useState<string | null>(song.albumArt ?? null)
-  const [artLoaded, setArtLoaded] = useState(false)
+  const cacheKey = `${song.artist}|${song.title}`
+  const cached = artCache.get(cacheKey)
+
+  const [artUrl, setArtUrl] = useState<string | null>(cached ?? song.albumArt ?? null)
+  const [artLoaded, setArtLoaded] = useState(!!cached)
   const [artFailed, setArtFailed] = useState(false)
+  const fetchedRef = useRef(false)
 
   useEffect(() => {
-    if (artUrl) return
+    if (artUrl || fetchedRef.current) return
+    fetchedRef.current = true
     const controller = new AbortController()
     fetch(
       `https://itunes.apple.com/search?term=${encodeURIComponent(`${song.artist} ${song.title}`)}&media=music&entity=song&limit=1`,
@@ -29,12 +37,17 @@ export default function SongCard({ song, index, locked, muted, replacing, onTogg
       .then(r => r.json())
       .then(data => {
         const url: string | undefined = data.results?.[0]?.artworkUrl100
-        if (url) setArtUrl(url.replace('100x100bb', '300x300bb'))
-        else setArtFailed(true)
+        if (url) {
+          const hires = url.replace('100x100bb', '300x300bb')
+          artCache.set(cacheKey, hires)
+          setArtUrl(hires)
+        } else {
+          setArtFailed(true)
+        }
       })
       .catch(() => setArtFailed(true))
     return () => controller.abort()
-  }, [song.title, song.artist]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const disabled = replacing
 

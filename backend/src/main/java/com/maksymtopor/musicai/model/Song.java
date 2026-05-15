@@ -1,13 +1,8 @@
 package com.maksymtopor.musicai.model;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class Song {
-    private String title;
-    private String artist;
-}
+public record Song(
+        @NotBlank(message = "Song title is required") String title,
+        @NotBlank(message = "Artist name is required") String artist
+) {}

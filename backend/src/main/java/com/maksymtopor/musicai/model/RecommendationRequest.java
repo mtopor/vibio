@@ -18,7 +18,8 @@ public class RecommendationRequest {
     @Size(min = 5, max = 500, message = "Prompt must be between 5 and 500 characters")
     private String prompt;
 
-    @Min(1) @Max(50)
+    @Min(value = 1, message = "Size must be at least 1")
+    @Max(value = 50, message = "Size cannot exceed 50")
     private int size = 15;
 
     private List<String> excludedArtists = new ArrayList<>();

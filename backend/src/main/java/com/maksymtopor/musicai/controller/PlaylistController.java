@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import com.maksymtopor.musicai.exception.NotAuthenticatedException;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
@@ -37,7 +38,7 @@ public class PlaylistController {
 
     private String getAccessToken(OAuth2AuthenticationToken authentication) {
         if (authentication == null) {
-            throw new IllegalStateException("User is not authenticated");
+            throw new NotAuthenticatedException("Authentication required");
         }
 
         OAuth2AuthorizeRequest authorizeRequest = OAuth2AuthorizeRequest
@@ -48,7 +49,7 @@ public class PlaylistController {
         OAuth2AuthorizedClient client = authorizedClientManager.authorize(authorizeRequest);
 
         if (client == null || client.getAccessToken() == null) {
-            throw new IllegalStateException("No Spotify access token — please log in again");
+            throw new NotAuthenticatedException("Spotify session expired — please log in again");
         }
 
         return client.getAccessToken().getTokenValue();

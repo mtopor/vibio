@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Shuffle, Loader2 } from 'lucide-react'
 import SongCard from './SongCard'
 import type { Song } from '../types'
@@ -44,8 +44,9 @@ export default function SongsGrid({
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
   const [dropIdx, setDropIdx] = useState<number | null>(null)
 
-  const excludedSet = new Set(
-    excludedArtistsRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  const excludedSet = useMemo(
+    () => new Set(excludedArtistsRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)),
+    [excludedArtistsRaw],
   )
 
   function handleDragOver(e: React.DragEvent<HTMLLIElement>, index: number) {

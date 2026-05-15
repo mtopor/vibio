@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Song, PlaylistResponse } from '../types'
-
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080'
+import { API_BASE } from '../config'
 
 export function usePlaylist() {
   const [creating, setCreating] = useState(false)

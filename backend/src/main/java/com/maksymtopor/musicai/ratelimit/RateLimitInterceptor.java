@@ -1,6 +1,8 @@
 package com.maksymtopor.musicai.ratelimit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.maksymtopor.musicai.exception.ErrorResponse;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
@@ -17,7 +19,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -25,9 +26,7 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-    // Per-IP: 10 requests/min — prevents individual abuse
     private static final int PER_IP_CAPACITY = 10;
-    // Global: 100 requests/min — caps Groq API cost regardless of how many users hit it
     private static final int GLOBAL_CAPACITY = 100;
     private static final Duration REFILL_PERIOD = Duration.ofMinutes(1);
 
@@ -38,14 +37,15 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     private final Bucket globalBucket = newBucket(GLOBAL_CAPACITY);
 
-    // ConcurrentHashMap is fine for a single-instance deploy; swap for Redis-backed
-    // bucket if the app ever scales horizontally
-    private final ConcurrentHashMap<String, Bucket> ipBuckets = new ConcurrentHashMap<>();
+    private final Cache<String, Bucket> ipBuckets = Caffeine.newBuilder()
+            .expireAfterAccess(2, TimeUnit.MINUTES)
+            .maximumSize(50_000)
+            .build();
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String ip = resolveClientIp(request);
-        Bucket ipBucket = ipBuckets.computeIfAbsent(ip, k -> newBucket(PER_IP_CAPACITY));
+        Bucket ipBucket = ipBuckets.get(ip, k -> newBucket(PER_IP_CAPACITY));
 
         ConsumptionProbe ipProbe = ipBucket.tryConsumeAndReturnRemaining(1);
         if (!ipProbe.isConsumed()) {
